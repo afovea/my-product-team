@@ -1,6 +1,6 @@
 # Build plan: `browser-script` skill
 
-**Status:** approved. Built on branch `agent/browser-script`, not merged or released. Repository checks and local tests pass; independent review, the fresh-session check of chunk 6 and all five release gates are outstanding. The credential override is built for made-up values on local pages only, with no Keychain or Credential Manager code. **Target:** release 1.11.0, suite goes from 33 to 34 skills.
+**Status:** approved. Built on branch `agent/browser-script`, not merged or released. Repository checks and local tests pass; Independent security and quality reviews are done, with no serious or major finding open. The fresh-session check of chunk 6 and release gates 2 to 5 are outstanding. The credential override is built for made-up values on local pages only, with no Keychain or Credential Manager code. **Target:** release 1.11.0, suite goes from 33 to 34 skills.
 **Background:** [proposal](browser-script-adoption.md) · [benchmark results](browser-script-benchmark-results.md)
 
 ## Goal
