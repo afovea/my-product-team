@@ -58,7 +58,7 @@ A script waiting for sign-in blocks the shell: allow at least 3 minutes, and tel
 
 Take the cheapest route and say which in one line: official API, plain HTTP, a saved script, then interactive browsing.
 
-Write a new script when the task works through a list, will be repeated enough to repay the build, or the user asks. In the one benchmark, the build cost was repaid on the 5th rerun, and one repair could have erased that saving. For a one-off, say that a script isn't worth it and browse instead.
+Write a new script when the task works through a list, will be repeated enough to repay the build, or the user asks. In the one test of this skill, five reruns did not repay the build cost; at those figures the 7th would, and any repair pushes that later. For a one-off, say that a script isn't worth it and browse instead.
 
 **To write or repair one, or to record an override, read `references/building.md` first.**
 

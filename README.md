@@ -253,7 +253,7 @@ Run each one as `/product-team:<name>` in Claude Code, `$<name>` in Codex, or by
 
 | Skill | Use when |
 |---|---|
-| `browser-script` | Repeated browser work. Claude writes a Playwright script once, then runs it on later requests. In one small benchmark a rerun used 52% fewer tokens and cost an estimated 30% less than browsing; the build was repaid on cost at the 5th rerun. Needs local Chrome, so not claude.ai or the Chat tab. Tested on macOS only |
+| `browser-script` | Repeated browser work. Claude writes a Playwright script once, then runs it on later requests. In one test on a made-up page, a rerun with this skill used 51% fewer tokens and cost an estimated 24% less than browsing. Building the script cost more than five reruns saved; at the same figures it would be repaid on the 7th. Needs local Chrome, so not claude.ai or the Chat tab. Tested on macOS only |
 
 ### Product and strategy
 

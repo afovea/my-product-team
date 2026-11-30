@@ -19,6 +19,31 @@
 
 Cost is an estimate at API list prices per million tokens: input $2, 1-hour cache write $4, cache read $0.10, output $10. A subscription is not billed this way. Cost falls less than tokens because most of the tokens saved are cheap cache reads.
 
+## The finished skill
+
+**30 November 2026, same page, model and effort. All five reruns were correct, but release gates 2 and 3 failed.**
+
+| | Browser step by step (median of 3) | Rerun with the skill (median of 5) | Target | Result |
+|---|---|---|---|---|
+| Correct | 3 of 3 | 5 of 5 | all 5 | Pass |
+| Model calls | 8 | 4 | 3 or fewer | **Fail** |
+| Total tokens | 712,036 | 349,803 | 340,468 or fewer | **Fail**, 2.7% over |
+| Estimated cost | $0.267 | $0.203 | | 24% less |
+
+| Build through the skill | |
+|---|---|
+| Total tokens, model calls, estimated cost | 1,439,690, 15 calls, $0.415 (the one-off script's: 1,008,060, 11, $0.337) |
+| Build + 5 reruns | $1.428 against $1.337 for five browser runs: **$0.091 more** (gate 3: **Fail**) |
+| Tokens, build + 5 reruns | 3,187,937 against 3,560,180: 10% fewer |
+| Projected payback on cost | 7th rerun, if later reruns cost the same and nothing needs repair |
+
+- Reruns took 348,674 to 350,037 tokens and $0.200 to $0.205. The script's fingerprint was unchanged, and each session loaded the skill from a request that didn't name it, though the request did say "browser script".
+- Every model call was counted, including starting the test server, which a live site wouldn't need. A run without that step was not measured.
+- Each rerun made calls to load the skill, start the server, run the script and report, with the app's task tools alongside.
+- The build also clicked through the page in the browser, besides using recon, and its first command failed. What each added wasn't measured.
+- Repair test: given a script with no honest fix, a session stopped without editing it or weakening its check. The two-repair limit itself wasn't exercised.
+- Not run: the trigger test and a signed-in task.
+
 ## Cheaper reruns
 
 **Owner's decision:** reruns happen through Claude, and running and Claude's handling stay together. **The planning figure is the Claude rerun above: 52% fewer tokens, 30% lower estimated cost, paying back on cost at the 5th rerun.** The direct runs below only show what the script costs without Claude. They are not part of the design.
