@@ -69,6 +69,12 @@ For every other substantial product-team task, apply the PPoT handshake embedded
 | QA Engineer | `.claude/skills/qa-engineer/SKILL.md` | Test planning, regression, bug reporting, acceptance validation |
 | Delivery Manager | `.claude/skills/delivery-manager/SKILL.md` | Delivery planning, dependency tracking, ceremonies — risk to **schedule, scope and flow of work**, not to the running system |
 
+### Tools
+
+| Tool | Skill file | Use when |
+|---|---|---|
+| Browser Script | `.claude/skills/browser-script/SKILL.md` | Repeated browser work, work over a list of pages, running a saved browser script, or saving tokens on browser tasks. Not for one-off lookups, design QA in a browser, regression tests or debugging a web app |
+
 ## Squad routing
 
 Use squads when the work requires more than one discipline. For the order in which a squad's roles run, what each hands to the next and where a person decides, follow the matching recipe in [docs/workflows.md](docs/workflows.md). Each skill's "Works with" section names its own neighbours.

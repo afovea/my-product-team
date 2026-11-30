@@ -61,6 +61,18 @@ else
   bad "plugin version $CLAUDE_V is behind the newest release tag $NEWEST_TAG"
 fi
 
+group "browser-script safeguards"
+for p in skills/browser-script/lib/*.py skills/browser-script/bin/bs.py \
+         skills/browser-script/templates/task_template.py scripts/tests/browser-script/test_*.py; do
+  python3 -m py_compile "$p" 2>/dev/null || bad "$p does not compile"
+done
+# Logic only, so CI needs no browser. test_browser.py is run by hand.
+if python3 scripts/tests/browser-script/test_logic.py >/dev/null 2>&1; then
+  ok "approval, ledger, override and redaction tests"
+else
+  bad "run python3 scripts/tests/browser-script/test_logic.py"
+fi
+
 # ------------------------------------------------------------ skill contract
 
 group "Skills carry the frontmatter the standard requires"
@@ -96,9 +108,9 @@ for f in skills/*/SKILL.md; do
       PARITY_ISSUES=1
     fi
   elif [ -f "$oy" ] && grep -q 'allow_implicit_invocation' "$oy"; then
-    # ppot and route are the deliberate exceptions: ppot's natural-language
-    # phrases are its interface, and route is the plain-language front door to
-    # the roles, so both must stay implicitly invokable on both hosts.
+    # ppot, route and browser-script are the deliberate exceptions: natural
+    # language is the interface for ppot and browser-script, and route is the
+    # front door to the roles, so all three stay implicitly invokable on both hosts.
     bad "$n: fires on its own in Claude Code, but Codex is told not to"
     PARITY_ISSUES=1
   fi

@@ -7,7 +7,7 @@ disable-model-invocation: true
 metadata:
   model_tier: "balanced"
   owner: product-delivery
-  version: "1.3.0"
+  version: "1.4.0"
   language: "en-GB"
   persona_type: "ux researcher"
   tags:
@@ -276,8 +276,8 @@ Update:
 
 ## Works with
 
-- **Takes work from:** `product-manager` (the decision the research must inform, and the riskiest assumptions); `product-designer` (options to test); `research-tool-builder` (questions about what to test and what results mean); `research-reporter` (a report to interpret); `customer-success` (themes to investigate).
-- **Hands work to:** `research-tool-builder` (the study plan and tasks, to build the tool); `content-designer` (task and consent wording); `product-manager` and `product-strategist` (synthesis and insights); `product-designer` (evidence to design from); `pricing-strategist` (willingness-to-pay evidence); `storm-researcher` (evidence that conflicts).
+- **Takes work from:** `product-manager` (the decision the research must inform, and the riskiest assumptions); `product-designer` (options to test); `research-tool-builder` (questions about what to test and what results mean); `research-reporter` (a report to interpret); `customer-success` (themes to investigate); `browser-script` (collected material).
+- **Hands work to:** `research-tool-builder` (the study plan and tasks, to build the tool); `content-designer` (task and consent wording); `product-manager` and `product-strategist` (synthesis and insights); `product-designer` (evidence to design from); `pricing-strategist` (willingness-to-pay evidence); `storm-researcher` (evidence that conflicts); `browser-script` (repeated browser collection).
 - **Workflows:** W1 Frame the problem, W2 Test with users, W9 Investigate a product question, W11 Product health check, W12 Red-team a bet, W13 Price and package (in `docs/workflows.md` of the product-team suite).
 
 ## Handing over work

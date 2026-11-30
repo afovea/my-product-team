@@ -1,8 +1,8 @@
 # Workflows
 
-How to chain the 33 skills into complete pieces of product work.
+How to chain the 34 skills into complete pieces of product work.
 
-**Version 1.1.0** · 26 November 2026 · for product-team skills 1.10.1. Each workflow carries its own version; see [Maintenance](#maintenance) for when they change.
+**Version 1.2.0** · 30 November 2026 · for product-team skills 1.11.0. Each workflow carries its own version; see [Maintenance](#maintenance) for when they change.
 
 The skills are deliberately narrow. Each one names who it takes work from and hands work to, in its "Works with" section, but a pair of handoffs is not a plan. This guide supplies the sequencing: which skill runs when, what it should leave behind for the next one, where a person has to decide, and when to go back.
 
@@ -513,6 +513,7 @@ What each skill is best at, what to give it, and the mistake to avoid.
 | `close-chunk` | Decide independently whether a chunk can close | The chunk and its evidence | Letting the builder close its own work |
 | `cleanup-verify` | Run the full gate sweep and drift check on first-hand evidence | The adapter's gates | Fixing things; it reports |
 | `diagnose` | Find the cause before anyone patches the symptom | The symptom and how to reproduce it | Unverified fixes |
+| `browser-script` | Turn repeated browser work into a saved script and rerun it | The steps, the pages and how to tell a result is right | One-off lookups; treating a script as a regression test |
 
 ## Who owns what when skills overlap
 
@@ -528,6 +529,7 @@ What each skill is best at, what to give it, and the mistake to avoid.
 | Dependencies | `software-engineer` (one feature), `technical-architect` (standing) | `security-specialist` | Security checks licence and supply chain for both |
 | Copied component code | `design-systems-specialist` | `motion-designer`, `accessibility-specialist` | Design systems for components; motion for animated ones; accessibility checks the render |
 | Release readiness | The release owner | `qa-engineer`, `devops-engineer`, `delivery-manager` | QA: quality. DevOps: the running system. Delivery: schedule and flow |
+| Browser checks that must keep working | `qa-engineer` | `browser-script` | QA: tests in CI. A saved script is a personal tool for repeated chores |
 | Motion | `motion-designer` (in the product) | `motion-graphics-designer` (to watch) | Already split, in both skills |
 | Interface motion and video accessibility | `accessibility-specialist` | Both motion skills | The floors are not negotiable on any surface |
 

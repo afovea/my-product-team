@@ -1,0 +1,4 @@
+<!doctype html><title>Fake actions</title><h1>Outbox (fake)</h1><p>Nothing leaves this page.</p>
+<ul id="sent"></ul>
+<script>window.send=n=>{if(n==="boom")throw new Error("outcome unknown");
+document.getElementById("sent").insertAdjacentHTML("beforeend","<li>"+n+"</li>")}</script>
