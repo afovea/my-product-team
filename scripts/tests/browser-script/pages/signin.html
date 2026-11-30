@@ -1,0 +1,10 @@
+<!doctype html><title>Fixture sign in</title><h1>Account</h1>
+<form id="f"><label>Password <input type="password" id="pw"></label><button>Sign in</button></form>
+<script>
+const done=()=>{f.remove();document.body.insertAdjacentHTML("beforeend",'<p id="me">Signed in</p>')};
+const f=document.getElementById("f");
+f.onsubmit=e=>{e.preventDefault();if(document.getElementById("pw").value){localStorage.in="1";done()}};
+if(localStorage.in)done();
+/* stands in for a person signing in */
+if(location.hash==="#person")setTimeout(()=>{localStorage.in="1";done()},1500);
+</script>

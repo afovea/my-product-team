@@ -6,7 +6,7 @@ compatibility: Portable skill. Finds the role skills next to itself, or through 
 metadata:
   model_tier: "balanced"
   owner: product-delivery
-  version: "1.0.0"
+  version: "1.1.0"
   language: "en-GB"
   persona_type: "router"
   tags:
@@ -91,6 +91,7 @@ Read a role's file only when its turn comes. Don't load several up front.
 | `security-specialist` | Threats, auth and RLS, privacy, supply chain, AI safety |
 | `qa-engineer` | Testable acceptance criteria, test plans, regression, release confidence |
 | `delivery-manager` | Risk to schedule and flow: plans, dependencies, ceremonies, status |
+| `browser-script` | Repeated browser work as a saved script: not a role, a tool |
 | `run-pipeline` | Building a code change: classify, plan, build in verified chunks |
 | `diagnose` | Root cause of a bug, before anyone patches it |
 | `design-critique` | The final design call: SHIP, SHIP_WITH_NOTES or HOLD |

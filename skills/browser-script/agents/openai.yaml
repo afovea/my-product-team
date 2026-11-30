@@ -1,0 +1,3 @@
+interface:
+  display_name: "Browser Script"
+  short_description: "Turn repeated browser work into saved Playwright scripts"

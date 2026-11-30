@@ -1,6 +1,6 @@
 # product-team-skills
 
-A product team you can call on: **33 Agent Skills** covering strategy, research, design, engineering, quality and delivery, plus a delivery pipeline for coding work and a shared record of what the project knows.
+A product team you can call on: **34 Agent Skills** covering strategy, research, design, engineering, quality and delivery, plus a delivery pipeline for coding work and a shared record of what the project knows.
 
 - **Not sure who to ask?** Describe the problem in plain words. The router picks the role, squad or workflow and does the work.
 - **Ask one expert.** A product manager for a PRD, an accessibility specialist for a review, a security specialist for a threat model, a motion designer for an interaction spec. Each one works the way that discipline works.
@@ -16,7 +16,7 @@ The skills work in Claude Code, claude.ai, the Claude app and Codex, and on any 
 - [Get started](#get-started) — install by where you use Claude, in a few lines each
 - [Use the skills](#use-the-skills) — how to call a role in Claude Code, claude.ai and Codex
 - [Workflows](#workflows) — seventeen recipes that chain the skills, from an idea to evidence it worked
-- [The 33 skills](#the-33-skills) — every role and pipeline skill, grouped, with when to reach for it
+- [The 34 skills](#the-34-skills) — every role and pipeline skill, grouped, with when to reach for it
 - [How the skills work together](#how-the-skills-work-together) — the Project Point of Truth, model and sub-agent checks, and the routing brain
   - [Project Point of Truth](#project-point-of-truth)
   - [Model and sub-agents](#model-and-sub-agents)
@@ -44,7 +44,7 @@ Which Claude you're using decides how to install, and the methods aren't interch
 | Where you are | What to do | Step by step |
 |---|---|---|
 | **claude.ai** in a browser, or the Claude app's **Chat** tab | Upload the roles you want, one ZIP each | [INSTALL Part 4](./INSTALL.md#part-4--claude-for-chatting-browser-or-chat-tab) |
-| **Claude Code**: the Claude app's **Code** tab, or a terminal | Two typed lines install all 33 | [Part 2](./INSTALL.md#part-2--claude-code-in-the-desktop-app) (app), [Part 3](./INSTALL.md#part-3--claude-code-in-a-terminal) (terminal) |
+| **Claude Code**: the Claude app's **Code** tab, or a terminal | Two typed lines install all 34 | [Part 2](./INSTALL.md#part-2--claude-code-in-the-desktop-app) (app), [Part 3](./INSTALL.md#part-3--claude-code-in-a-terminal) (terminal) |
 | **Claude Code cloud sessions** (`claude.ai/code`) | Commit a project install to the repository | [Part 7](./INSTALL.md#part-7--claude-code-cloud-sessions) |
 | **Codex**, or another host that reads `SKILL.md` | One command | [Part 6](./INSTALL.md#part-6--codex-and-other-hosts-that-read-skillmd) |
 
@@ -66,7 +66,7 @@ In the Code tab's message box, or after starting `claude` in a terminal, type:
 /plugin install product-team@productteam-skills
 ```
 
-The second line opens a panel: choose **Install for you (user scope)**. Then type `/product-team:` and all 33 skills appear:
+The second line opens a panel: choose **Install for you (user scope)**. Then type `/product-team:` and all 34 skills appear:
 
 ```
 /product-team:product-manager Turn this vague feature request into a delivery-ready ticket.
@@ -96,7 +96,7 @@ cd my-product-team
 ./install.sh --agents --personal
 ```
 
-All 33 go into `~/.agents/skills/`, available in every project. Restart Codex, then:
+All 34 go into `~/.agents/skills/`, available in every project. Restart Codex, then:
 
 ```
 $product-manager Turn this vague feature request into a delivery-ready ticket.
@@ -158,7 +158,8 @@ In Claude Code and Codex, no role starts on its own: describing a design problem
 
 Claude Code is told this with `disable-model-invocation: true` in each skill. Codex is told with `policy.allow_implicit_invocation: false` in each skill's `agents/openai.yaml`, and CI checks the two stay in step.
 
-Three exceptions:
+Four exceptions:
+- **`browser-script`** is a tool, not a role. It starts on requests such as "script this" or "run my saved script", or on repeated browser work, because describing the job is how it's meant to be used. Its trigger is deliberately narrow, and starting it never approves an install or an irreversible action.
 - **`route`** starts from plain language, because it's the front door to the roles. Claude only has to decide whether a request is product-team work, which it does reliably; `route` then makes the hard choice of role with explicit rules.
 - **`ppot`** answers natural phrases such as "bring me up to speed" and "record our decision", because those phrases are how it's meant to be used.
 - **claude.ai and the Chat tab** have no commands, so Claude choosing is the only way in. The ZIPs therefore ship without the switch, and naming the role in your sentence steers the choice.
@@ -237,7 +238,7 @@ The guide also has a best-use card for every skill and the ownership rules for w
 
 [↑ Back to contents](#contents)
 
-## The 33 skills
+## The 34 skills
 
 Run each one as `/product-team:<name>` in Claude Code, `$<name>` in Codex, or by naming the role in claude.ai. Not sure which? Start with `route`. The [workflows](#workflows) say which to use when, and each skill's "Works with" section names its neighbours.
 
@@ -247,6 +248,12 @@ Run each one as `/product-team:<name>` in Claude Code, `$<name>` in Codex, or by
 |---|---|
 | `route` | **Not sure who to ask.** Describe the problem in plain words, or run it by name; it picks the role, squad or workflow, says why, and does the work as that role. Starts on its own for product-team work |
 | `ppot` | Project briefings, facts, decisions, assumptions, durable learning, contradictions, knowledge reviews, and checking artefacts against project truth |
+
+### Tools
+
+| Skill | Use when |
+|---|---|
+| `browser-script` | Repeated browser work. Claude writes a Playwright script once, then runs it on later requests. In one small benchmark a rerun used 52% fewer tokens and cost an estimated 30% less than browsing; the build was repaid on cost at the 5th rerun. Needs local Chrome, so not claude.ai or the Chat tab. Tested on macOS only |
 
 ### Product and strategy
 
@@ -476,7 +483,7 @@ Every route, compared. **[INSTALL.md](./INSTALL.md) walks each one through to a 
 
 | Route | Command | You get |
 |---|---|---|
-| **Plugin** *(recommended)* | `/plugin install product-team@productteam-skills` | All 33 skills **plus** the gate hook and a once-a-day update reminder. Updatable with one command ([how](./INSTALL.md#keeping-it-up-to-date)). No routing brain |
+| **Plugin** *(recommended)* | `/plugin install product-team@productteam-skills` | All 34 skills **plus** the gate hook and a once-a-day update reminder. Updatable with one command ([how](./INSTALL.md#keeping-it-up-to-date)). No routing brain |
 | **Desktop app** | the same two lines in the Code tab, or **+** → **Add plugins** | The same, without a terminal |
 | **Cloud sessions** | `install.sh /path/to/repo`, then commit | The skills and routing brain for every cloud session on that repository. Cloud sessions don't load plugins |
 | **Routing only** | `install.sh --routing-only /path/to/project` | The routing brain alone, for when the plugin already supplies the skills |
@@ -518,7 +525,7 @@ Enterprise overrides personal, and personal overrides project. `./install.sh --v
 
 ### Context cost, and how to turn it down
 
-Installing 33 skills is not free. Two different costs, and the second is the one that actually bites.
+Installing 34 skills is not free. Two different costs, and the second is the one that actually bites.
 
 **Always-on** — every skill's `name` and `description` are preloaded into the system prompt so the host knows what exists. That is **about 2,700 tokens on every session**, including projects with nothing to do with product work. Nothing else loads until a skill is invoked.
 
@@ -645,7 +652,7 @@ my-product-team/
 ├── .codex-plugin/
 │   └── plugin.json                   # the same, for Codex. Points at skills/
 │                                     #   and hooks/, so nothing is duplicated
-├── skills/                           # all 33 skills, flat, one directory each
+├── skills/                           # all 34 skills, flat, one directory each
 │   ├── product-manager/
 │   │   ├── SKILL.md
 │   │   └── agents/openai.yaml        # Codex display name + invocation policy

@@ -7,7 +7,7 @@ disable-model-invocation: true
 metadata:
   model_tier: "balanced"
   owner: product-delivery
-  version: "1.3.0"
+  version: "1.4.0"
   language: "en-GB"
   persona_type: "data analyst"
   tags:
@@ -268,8 +268,8 @@ Update:
 
 ## Works with
 
-- **Takes work from:** `product-manager` (success measures to define); `growth-product-marketing-manager` and `pricing-strategist` (experiments to read out); `customer-success` (themes to size); `research-reporter` and `motion-graphics-designer` (numbers to check).
-- **Hands work to:** `product-manager` and `product-strategist` (readouts and baselines); `customer-success` (usage and adoption); `motion-graphics-designer` (the numbers for an animated chart); `growth-product-marketing-manager` and `pricing-strategist` (funnels, segments, churn).
+- **Takes work from:** `product-manager` (success measures to define); `growth-product-marketing-manager` and `pricing-strategist` (experiments to read out); `customer-success` (themes to size); `research-reporter` and `motion-graphics-designer` (numbers to check); `browser-script` (collected data).
+- **Hands work to:** `product-manager` and `product-strategist` (readouts and baselines); `customer-success` (usage and adoption); `motion-graphics-designer` (the numbers for an animated chart); `growth-product-marketing-manager` and `pricing-strategist` (funnels, segments, churn); `browser-script` (repeated browser collection).
 - **Workflows:** W1 Frame the problem, W3 Define the bet, W8 Launch and learn, W9 Investigate a product question, W10 Fix a bug or incident, W11 Product health check, W13 Price and package, W16 Tell stakeholders what happened (in `docs/workflows.md` of the product-team suite).
 
 ## Handing over work
