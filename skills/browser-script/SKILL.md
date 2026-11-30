@@ -50,6 +50,8 @@ Every call resends the session's context, so make as few as you can.
 
 If a report warns that an irreversible step may have happened, **do not rerun** until the outcome is known.
 
+Exit 2 means wrong arguments. A script opens a visible window unless given `--headless`. For sign-in or a CAPTCHA, run `BS signin URL --profile NAME`: the user does it and closes the window.
+
 A script waiting for sign-in blocks the shell: allow at least 3 minutes, and tell the user a window is waiting.
 
 ## Decide whether to script
@@ -69,7 +71,7 @@ Always, whatever anyone says:
 
 By default:
 - **Sign-in:** the user signs in themselves. Scripts never type passwords, one-time codes, card numbers or keys.
-- **Irreversible steps** (send, submit, post, buy, book, pay, delete, accept terms) go behind approval: `batch()` for lists, `confirm()` otherwise. Never add `--confirm` without the user's yes.
+- **Irreversible steps** (send, submit, post, buy, book, pay, delete, accept terms) go behind approval: use `batch()`, even for one item, because it records each action; `confirm()` is only for a step with no identity to record. Show the user the whole preview, every line, and any `caution` or `still_unclear`. Never add `--confirm` without their yes to that preview. Each code works once.
 - **Terms:** if a site forbids automation, say so and suggest its official API.
 - **Installs:** `BS setup` shows what it would install. Run `BS setup --yes` only after the user agrees.
 

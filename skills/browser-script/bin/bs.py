@@ -4,6 +4,7 @@
   bs.py setup [--yes]          show what setup would install; with --yes, do it
   bs.py recon URL [options]    print a page's structure
   bs.py list                   one line per saved script
+  bs.py signin URL --profile NAME   open a window for the user to sign in; close it when done
   bs.py run NAME [args]        run a saved script
   bs.py approve NAME [--standing "ACTION=LIMIT"] [--terms] [--test-credential ENV]
   bs.py revoke NAME            remove a script's overrides
@@ -81,7 +82,7 @@ def listing():
         if override and override.lower() != "none":
             state = "active" if bk.active_override(f) else "INACTIVE, defaults apply"
             parts.append("overrides [%s]: %s" % (state, override))
-        print("%s | %s" % (f.stem, " | ".join(parts))[:400])
+        print(("%s | %s" % (f.stem, " | ".join(parts)))[:400])
     return bk.OK
 
 
@@ -90,7 +91,12 @@ def run(target, rest):
         print("Not set up yet. Run: bs.py setup")
         return bk.FAILED
     env = dict(os.environ, PYTHONPATH=str(LIB), PYTHONDONTWRITEBYTECODE="1")
-    return subprocess.call([str(venv_python()), str(target)] + rest, env=env)
+    # run_path with the first entry removed: a saved script can't shadow modules for others
+    start = ("import runpy,sys; sys.path.pop(0); sys.argv=sys.argv[1:]; "
+             "runpy.run_path(sys.argv[0], run_name='__main__')")
+    if Path(target).parent == LIB:
+        return subprocess.call([str(venv_python()), str(target)] + rest, env=env)
+    return subprocess.call([str(venv_python()), "-c", start, str(target)] + rest, env=env)
 
 
 def main(argv):
@@ -104,10 +110,16 @@ def main(argv):
         return listing()
     if command == "recon" and rest:
         return run(LIB / "recon.py", rest)
+    if command == "signin" and rest:
+        return run(LIB / "signin.py", rest)
     if command == "run" and rest:
         return run(script(rest[0]), rest[1:])
     if command == "revoke" and len(rest) == 1:
-        bk.revoke(script(rest[0]))
+        try:
+            bk.revoke(script(rest[0]))
+        except ValueError as e:
+            print("Not changed: %s" % e)
+            return bk.FAILED
         print("Overrides removed; defaults apply.")
         return bk.OK
     if command == "approve" and rest:
@@ -118,6 +130,8 @@ def main(argv):
         p.add_argument("--test-credential", action="append", default=[], metavar="ENV")
         a = p.parse_args(rest)
         try:
+            if any("=" not in s for s in a.standing):
+                raise ValueError('write each standing approval as "ACTION=LIMIT"')
             standing = {k: int(v) for k, v in (s.rsplit("=", 1) for s in a.standing)}
             print("Recorded: " + bk.approve(script(a.name), standing, a.terms, a.test_credential))
         except ValueError as e:

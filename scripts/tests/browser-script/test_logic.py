@@ -70,19 +70,83 @@ class Safeguards(unittest.TestCase):
     def test_approved_code_runs_and_never_repeats(self):
         code = self.code_for(["a", "b"])
         self.send(["a", "b"], self.new_run("--confirm", code))
+        self.assertEqual(bk._run["acted"], True)
         again = self.send(["a", "b"], self.new_run("--confirm", code))
         self.assertEqual(self.sent, ["a", "b"])
         self.assertEqual([r["skipped"] for r in again], ["done", "done"])
 
-    def test_changed_preview_arguments_or_script_need_new_approval(self):
+    def test_changed_preview_alone_needs_new_approval(self):
+        first = self.stopped(bk.confirm, self.new_run(), "pay", "5 to A").report["code"]
+        args = self.new_run("--confirm", first)
+        self.assertEqual(self.stopped(bk.confirm, args, "pay", "500 to A").code, bk.NEEDS_APPROVAL)
+
+    def test_changed_arguments_or_script_need_new_approval(self):
         code = self.code_for(["a"])
-        for args, items in ((self.new_run("--confirm", code), ["a", "z"]),
-                            (self.new_run("--other", "1", "--confirm", code), ["a"])):
-            self.assertEqual(self.stopped(self.send, items, args).code, bk.NEEDS_APPROVAL)
+        args = self.new_run("--other", "1", "--confirm", code)
+        self.assertEqual(self.stopped(self.send, ["a"], args).code, bk.NEEDS_APPROVAL)
         self.script.write_text(SCRIPT + "y = 2\n")
-        self.assertEqual(self.stopped(self.send, ["a"], self.new_run("--confirm", code)).code,
-                         bk.NEEDS_APPROVAL)
+        args = self.new_run("--confirm", code)
+        self.assertEqual(self.stopped(self.send, ["a"], args).code, bk.NEEDS_APPROVAL)
         self.assertEqual(self.sent, [])
+
+    def test_an_approval_code_works_once(self):
+        first = self.stopped(bk.confirm, self.new_run(), "pay", "5 to A").report["code"]
+        bk.confirm(self.new_run("--confirm", first), "pay", "5 to A")
+        e = self.stopped(bk.confirm, self.new_run("--confirm", first), "pay", "5 to A")
+        self.assertEqual((e.code, e.report["approved_before"]), (bk.NEEDS_APPROVAL, 1))
+        self.assertNotEqual(e.report["code"], first)
+
+    def test_preview_is_shown_in_full_or_not_approvable(self):
+        items = ["item %d " % i + "x" * 100 for i in range(80)]
+        e = self.stopped(bk.confirm, self.new_run(), "send", items)
+        self.assertEqual(bk._clip_report(e.report)["preview"], items)
+        long = "Pay " + "x" * 300 + " AMOUNT=9999 to B"
+        self.assertEqual(self.stopped(bk.confirm, self.new_run(), "pay", long).report["preview"], long)
+        for bad in (["x" * 30000], "delete https://x.test/item?id=1", {1, 2}):
+            e = self.stopped(bk.confirm, self.new_run(), "send", bad)
+            self.assertEqual((e.code, "code" in e.report), (bk.FAILED, False))
+
+    def test_renaming_the_script_forgets_nothing(self):
+        self.send(["a"], self.new_run("--confirm", self.code_for(["a"])))
+        self.script = self.script.rename(self.script.with_name("send2.py"))
+        self.send(["a"], self.new_run())
+        self.assertEqual(self.sent, ["a"])
+
+    def test_attempt_is_recorded_before_acting_and_false_is_unclear(self):
+        code = self.stopped(bk.batch, ["a"], None, args=self.new_run(), action="send", key=str,
+                            preview=str).report["code"]
+        seen = []
+        ledger = bk.HOME / "ledger" / "actions.json"
+        def act(item):
+            seen.append(json.loads(ledger.read_text())["send"][item])
+            return False
+        self.stopped(bk.batch, ["a"], act, args=self.new_run("--confirm", code), action="send",
+                     key=str, preview=str)
+        self.assertEqual((seen, json.loads(ledger.read_text())["send"]["a"]),
+                         (["attempting"], "unclear"))
+
+    def test_a_real_library_change_ends_overrides(self):
+        lib = Path(self.tmp.name) / "lib"
+        lib.mkdir()
+        (lib / "browserkit.py").write_text("one")
+        self.addCleanup(setattr, bk, "__file__", bk.__file__)
+        bk.__file__ = str(lib / "browserkit.py")
+        bk.approve(self.script, {"send": 1})
+        self.assertTrue(bk.active_override(self.script))
+        (lib / "browserkit.py").write_text("two")
+        self.assertFalse(bk.active_override(self.script))
+
+    def test_same_name_copy_and_local_imports_get_no_override(self):
+        bk.approve(self.script, {"send": 1})
+        other = Path(self.tmp.name) / "elsewhere"
+        other.mkdir()
+        (other / "send.py").write_text(self.script.read_text())
+        self.assertFalse(bk.active_override(other / "send.py"))
+        (self.script.parent / "helper.py").write_text("")
+        self.script.write_text(self.script.read_text() + "import helper\n")
+        with self.assertRaises(ValueError):
+            bk.approve(self.script, {"send": 1})
+        self.assertFalse(bk.active_override(self.script))
 
     def test_unclear_result_stops_and_is_not_repeated(self):
         code = self.code_for(["a", "b", "c"])
@@ -92,12 +156,12 @@ class Safeguards(unittest.TestCase):
         self.assertEqual(rest["preview"], ["c"])
 
     def test_interrupted_item_is_not_repeated(self):
-        bk.write_private(bk.HOME / "ledger" / "send.json", json.dumps({"send": {"a": "attempting"}}))
+        bk.write_private(bk.HOME / "ledger" / "actions.json", json.dumps({"send": {"a": "attempting"}}))
         result = self.send(["a"], self.new_run())
         self.assertEqual((self.sent, result[0]["ok"]), ([], False))
 
     def test_second_run_is_locked_out(self):
-        bk.write_private(bk.HOME / "ledger" / "send.lock", "")
+        bk.write_private(bk.HOME / "ledger" / "actions.lock", "")
         self.assertEqual(self.stopped(self.send, ["a"], self.new_run()).code, bk.FAILED)
 
     def test_one_confirm_per_run(self):
@@ -153,13 +217,23 @@ class Safeguards(unittest.TestCase):
         self.assertEqual(self.stopped(bk._final).code, bk.FAILED)
         self.assertFalse((bk.HOME / "runs").exists())
 
-    def test_read_only_batch_carries_on(self):
+    def test_read_only_batch_carries_on_and_returns_full_data(self):
         result = bk.batch([1, 0, 2], lambda n: 1 / n)
         self.assertEqual([r["ok"] for r in result], [True, False, True])
+        rows = ["https://x.test/a?id=%d" % i for i in range(120)] + ["y" * 500]
+        self.assertEqual(bk.batch(["a"], lambda _: rows)[0]["result"], rows)
+
+    def test_output_line_stays_bounded(self):
+        for i in range(60):
+            bk.check("long failed check %d " % i + "z" * 200, False)
+        bk.emit(n=1)
+        self.assertLessEqual(len(bk._line(bk._final()[0])), bk.MAX_LINE)
 
     def test_urls_and_secrets_are_scrubbed_everywhere(self):
         self.assertEqual(bk.scrub("at https://u:p@x.test/a?token=1#f now"),
                          "at https://x.test/a now")
+        self.assertEqual(bk.scrub("HTTPS://x.test/a?t=1 wss://x.test/s?t=2"),
+                         "https://x.test/a wss://x.test/s")
         bk._run["secrets"].append(SECRET)
         bk.check("c", True)
         bk.emit(note="v " + SECRET, many=[SECRET] * 80)
@@ -198,9 +272,14 @@ class Safeguards(unittest.TestCase):
                     '- textbox "Notes":\n  - text: private-note-text\n'
                     '- combobox [expanded]: chosen-one\n'
                     '- link "Next":\n  - /url: /next?token=link-secret\n'
+                    '- \'textbox "Card: last four"\': quoted-leak\n'
+                    '- \'textbox "Note #1: key" [disabled]\': hash-leak\n'
+                    '- \'combobox "Plan: choose"\':\n  - option "child-leak"\n'
                     '- button "Go"')
         out = "\n".join(recon.tidy(snapshot))
-        for private in ("private-typed-value", "private-note-text", "chosen-one", "link-secret"):
+        self.assertIn('- textbox "Card: last four"', out)
+        for private in ("private-typed-value", "private-note-text", "chosen-one", "link-secret",
+                        "quoted-leak", "hash-leak", "child-leak"):
             self.assertNotIn(private, out)
         self.assertIn('- button "Go"', out)
 

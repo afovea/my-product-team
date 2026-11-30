@@ -42,7 +42,7 @@ The plugin ships the method and library. Your scripts and data stay on your mach
 | `SKILL.md` | Short: when to script, how to rerun, safety rules. Loaded on every use, so keep it small |
 | `references/building.md` | Writing and repairing scripts, and overrides. Loaded only when needed |
 | `lib/browserkit.py`, `lib/recon.py` | Shared library and page recon |
-| `bin/bs.py` | One Python launcher for every system: `setup`, `recon`, `list`, `run` |
+| `bin/bs.py` | One Python launcher for every system: `setup`, `recon`, `signin`, `list`, `run`, `approve`, `revoke` |
 | `templates/task_template.py` | Starting script |
 | `agents/openai.yaml` | Codex metadata, with no block on automatic starting |
 

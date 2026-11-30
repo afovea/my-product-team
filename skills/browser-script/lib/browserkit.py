@@ -48,7 +48,7 @@ class Stop(Exception):
 
 # ---------------------------------------------------------------- output safety
 
-_URL = re.compile(r"""\b(?:https?|file)://[^\s"'<>)\]]+""")
+_URL = re.compile(r"""\b(?:https?|wss?|file)://[^\s"'<>)\]]+""", re.I)
 
 
 def scrub_url(url):
@@ -167,6 +167,23 @@ def header(path, field):
     return m.group(1).strip() if m else ""
 
 
+def local_imports(path):
+    """Modules the script imports from its own folder. The hash can't cover them."""
+    try:
+        tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    except SyntaxError:
+        return []
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.add((node.module or ".").split(".")[0] or ".")
+    here = Path(path).resolve().parent
+    return sorted(n for n in names
+                  if n == "." or (here / (n + ".py")).exists() or (here / n).is_dir())
+
+
 def _approvals():
     try:
         return json.loads((HOME / "approvals.json").read_text(encoding="utf-8"))
@@ -179,8 +196,9 @@ def active_override(path):
     if not PRIVATE:
         return {}
     record = _approvals().get(Path(path).stem)
-    if (record and record.get("line") == header(path, "Overrides")
-            and record.get("hash") == script_hash(path)):
+    if (record and record.get("path") == str(Path(path).resolve())
+            and record.get("line") == header(path, "Overrides")
+            and record.get("hash") == script_hash(path) and not local_imports(path)):
         return record
     return {}
 
@@ -197,6 +215,8 @@ def approve(path, standing=None, terms=False, test_credentials=()):
     """Record an override the user gave in chat. `standing` maps an action name to a per-run limit."""
     if not PRIVATE:
         raise ValueError("overrides are unavailable on this system: records can't be stored privately")
+    if local_imports(path):
+        raise ValueError("a script with overrides can't import files from its own folder")
     standing = dict(standing or {})
     if any(not isinstance(v, int) or v < 1 for v in standing.values()):
         raise ValueError("each standing limit must be a whole number of 1 or more")
@@ -209,6 +229,7 @@ def approve(path, standing=None, terms=False, test_credentials=()):
     _set_override_line(path, line)
     data = _approvals()
     data[Path(path).stem] = {"line": line, "hash": script_hash(path), "standing": standing,
+                             "path": str(Path(path).resolve()),
                              "terms": bool(terms), "test_credentials": sorted(test_credentials)}
     write_private(HOME / "approvals.json", json.dumps(data, indent=2))
     return line
@@ -245,7 +266,8 @@ def _final():
         failed = ["the script declares no checks"]
     body = _clip(_run["result"])
     if failed:
-        head = {"ok": False, "unverified": True, "failed_checks": _clip(failed)}
+        head = {"ok": False, "unverified": True,
+                "failed_checks": [_clip(n, 80) for n in failed[:10]]}
     else:
         head = {"ok": True}
     out = dict(body, **head)
@@ -257,14 +279,32 @@ def _final():
         saved = _run_file(".json")
         write_private(saved, json.dumps(full, ensure_ascii=False, indent=2))
         if len(_line(out)) > MAX_LINE:
-            out = dict(head, keys=list(body)[:20])
+            out = dict(head, keys=[_clip(k, 40) for k in list(body)[:20]])
         out["saved"] = str(saved)
     return out, CHECK_FAILED if failed else OK
 
 
 # ---------------------------------------------------------------- approval and batches
 
-def _code(action, preview):
+MAX_PREVIEW = 20000
+
+
+def _showable(preview):
+    """The user must be able to see exactly what they approve, so never clip or rewrite it."""
+    try:
+        raw = json.dumps(preview, ensure_ascii=False)
+        shown = json.dumps(_clean(preview), ensure_ascii=False)
+    except (TypeError, ValueError):
+        raw, shown = None, ""
+    if raw != shown:
+        raise Stop(FAILED, error="the preview can't be shown exactly: use text, numbers, lists and "
+                   "dicts, with no secrets or URL queries (name the target another way)")
+    if len(raw) > MAX_PREVIEW:
+        raise Stop(FAILED, error="the preview is too long to show in full: use smaller runs",
+                   characters=len(raw), limit=MAX_PREVIEW)
+
+
+def _fingerprint(action, preview):
     argv, skip = [], False
     for a in sys.argv[1:]:
         if skip:
@@ -273,14 +313,23 @@ def _code(action, preview):
             skip = True
         elif not a.startswith("--confirm="):
             argv.append(a)
-    blob = json.dumps([script_hash(script_path()), argv, action, preview], sort_keys=True, default=str)
-    return hashlib.sha256(blob.encode()).hexdigest()[:10]
+    blob = json.dumps([script_hash(script_path()), argv, action, preview], sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def confirm(args, action, preview, count=1):
+def _read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def confirm(args, action, preview, count=1, _extra=None):
     """Call BEFORE anything irreversible. Returns only if approved; otherwise exits 3.
 
-    Without a standing approval, call it once per run with a preview of everything that will happen.
+    Each approval code works once. Without a standing approval, call this once per run with a
+    preview of everything that will happen. For anything with an identity, use batch(), which
+    also records each action so it can't be repeated.
     """
     if not PRIVATE:
         raise Stop(NEEDS_APPROVAL, error="irreversible actions are unavailable on this system")
@@ -295,11 +344,27 @@ def confirm(args, action, preview, count=1):
         return
     if _run["confirmed"]:
         raise Stop(FAILED, error="confirm() may be used once per run: preview every action together")
-    code = _code(action, preview)
-    if args.confirm != code:
-        why = "the preview or script changed; approve again" if args.confirm else "approval needed"
-        raise Stop(NEEDS_APPROVAL, error=why, action=action, count=count,
-                   preview=_clip(preview), code=code)
+    _showable(preview)
+    codes_file = HOME / "ledger" / "_codes.json"
+    with _lock(codes_file.with_suffix(".lock")):
+        spent = _read_json(codes_file)
+        print_ = _fingerprint(action, preview)
+        uses = spent.get(print_, 0)
+        # the number of past uses is part of the code, so a spent code stops matching
+        code = hashlib.sha256(("%s:%d" % (print_, uses)).encode()).hexdigest()[:10]
+        if args.confirm != code:
+            report = dict(_extra or {}, error="approval needed", action=action, count=count,
+                          preview=preview, code=code)
+            if args.confirm:
+                report["error"] = ("that code doesn't match: it was used already, or the preview "
+                                   "or script changed")
+            if uses:
+                report["approved_before"] = uses
+                report["caution"] = ("this exact action was approved before; make sure it didn't "
+                                     "already happen")
+            raise Stop(NEEDS_APPROVAL, **report)
+        spent[print_] = uses + 1
+        write_private(codes_file, json.dumps(spent, indent=2))
     _run["confirmed"] = _run["acted"] = True
 
 
@@ -319,11 +384,12 @@ def _lock(path):
 
 
 def batch(items, fn, args=None, action=None, key=None, preview=None):
-    """Run fn on each item.
+    """Run fn on each item. Results are returned in full; only printed output is shortened.
 
     Read-only (no `action`): carries on past failures.
     Irreversible (`action` set; needs args, key and preview): previews everything first, records each
-    attempt before acting, stops on an unclear result, and never repeats a recorded item. `key` must
+    attempt before acting, stops on an unclear result, and never repeats a recorded item. The record
+    is shared by all scripts, so make `action` specific ("send weekly digest"), and make `key`
     identify the action itself (include a date for something sent again each week).
     """
     items = list(items)
@@ -331,11 +397,11 @@ def batch(items, fn, args=None, action=None, key=None, preview=None):
         results = []
         for item in items:
             try:
-                results.append({"item": _clip(str(item), 80), "ok": True, "result": _clip(fn(item))})
+                results.append({"item": str(item), "ok": True, "result": fn(item)})
             except Stop:
                 raise
             except Exception as e:
-                results.append({"item": _clip(str(item), 80), "ok": False, "error": _first_line(e)})
+                results.append({"item": str(item), "ok": False, "error": _first_line(e)})
         return results
     if args is None or key is None or preview is None:
         raise ValueError("an irreversible batch needs args, key and preview")
@@ -344,54 +410,71 @@ def batch(items, fn, args=None, action=None, key=None, preview=None):
         raise ValueError("item keys must be unique")
     if not PRIVATE:
         raise Stop(NEEDS_APPROVAL, error="irreversible actions are unavailable on this system")
-    ledger_file = HOME / "ledger" / (script_path().stem + ".json")
+    ledger_file = HOME / "ledger" / "actions.json"
     with _lock(ledger_file.with_suffix(".lock")):
-        try:
-            ledger = json.loads(ledger_file.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            ledger = {}
+        ledger = _read_json(ledger_file)
         done = ledger.setdefault(action, {})
         pending = [(k, i) for k, i in zip(keys, items) if k not in done]
-        results = [{"item": _clip(k, 80), "ok": done[k] == "done", "skipped": done[k]}
+        results = [{"item": k, "ok": done[k] == "done", "skipped": done[k]}
                    for k in keys if k in done]
         if not pending:
             return results
-        confirm(args, action, [str(preview(i)) for _, i in pending], count=len(pending))
+        unsettled = [k for k in keys if done.get(k) in ("attempting", "unclear")]
+        confirm(args, action, [str(preview(i)) for _, i in pending], count=len(pending),
+                _extra={"still_unclear": _clip(unsettled)} if unsettled else None)
 
         def record(k, state):
             done[k] = state
             write_private(ledger_file, json.dumps(ledger, indent=2))
 
+        def completed():
+            return [_clip(r["item"], 80) for r in results if r["ok"]]
+
         for k, item in pending:
+            _guard_current()  # a block seen now means this item is never attempted
             record(k, "attempting")
             try:
                 outcome = fn(item)
                 if outcome is False:
                     raise RuntimeError("the step reported failure")
+                _guard_current()
             except BaseException as e:
                 record(k, "unclear")
+                if isinstance(e, Stop):
+                    raise Stop(e.code, **dict(e.report, item=_clip(k, 80), completed=completed()))
+                _guard_current()
                 raise Stop(FAILED, error="stopped on an unclear result; check it by hand before "
                            "doing anything else", item=_clip(k, 80), cause=_first_line(e),
-                           completed=[r["item"] for r in results if r["ok"]])
+                           completed=completed())
             record(k, "done")
-            results.append({"item": _clip(k, 80), "ok": True, "result": _clip(outcome)})
+            results.append({"item": k, "ok": True, "result": outcome})
     return results
 
 
 # ---------------------------------------------------------------- browser
 
-# Never reads a field's value, or the text of editable elements.
-_ELEMENTS = """limit => [...document.querySelectorAll(
+# Never reads a field's value. Visible text is used only for plain controls: containers and
+# custom widgets can hold someone's data or chosen value.
+_ELEMENTS = r"""limit => [...document.querySelectorAll(
  'a[href],button,input,select,textarea,summary,[role],[contenteditable]')]
  .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
  .slice(0, limit).map(e => {
-  const typed = e.matches('input,select,textarea,[contenteditable]');
-  const label = e.labels && e.labels[0] && !e.labels[0].querySelector('textarea,select,[contenteditable]')
-    ? e.labels[0].innerText : '';
-  const name = e.getAttribute('aria-label') || label || e.getAttribute('placeholder')
-    || (typed ? '' : e.innerText) || e.getAttribute('title') || '';
-  const out = {role: e.getAttribute('role') || e.tagName.toLowerCase(),
-               name: name.trim().replace(/\\s+/g, ' ')};
+  const tag = e.tagName.toLowerCase(), type = (e.getAttribute('type') || 'text').toLowerCase();
+  const inputs = {checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button',
+    reset: 'button', search: 'searchbox', number: 'spinbutton', range: 'slider',
+    text: 'textbox', email: 'textbox', tel: 'textbox', url: 'textbox'};
+  const implicit = {a: 'link', button: 'button', summary: 'button', select: 'combobox',
+    textarea: 'textbox', input: inputs[type] || 'input'};
+  const role = e.getAttribute('role') || implicit[tag] || tag;
+  const plain = ['button','link','tab','menuitem','menuitemcheckbox','menuitemradio','option',
+    'checkbox','radio','switch'].includes(role) && !e.matches('input,select,textarea,[contenteditable]')
+    && !e.querySelector('input,select,textarea,[contenteditable]');
+  const wrap = e.labels && e.labels[0];
+  const label = wrap && !wrap.querySelector('textarea,select,[contenteditable]') ? wrap.innerText : '';
+  const caption = tag === 'input' && ['button','submit','reset'].includes(type) ? e.value : '';
+  const text = e.getAttribute('aria-label') || label || caption || e.getAttribute('placeholder')
+    || (plain ? e.innerText : '') || e.getAttribute('title') || '';
+  const out = {role: role, label: text.trim().replace(/\s+/g, ' ')};
   for (const a of ['id', 'data-testid', 'name'])
     if (e.getAttribute(a)) out[a] = e.getAttribute(a).slice(0, 60);
   return out; })"""
@@ -420,13 +503,15 @@ def elements(page, limit=40):
     hidden = drafts(page)
     found = page.evaluate(_ELEMENTS, limit)
     for e in found:
-        e["name"] = redact(e["name"], hidden)
+        e["label"] = redact(e["label"], hidden)
     return _clip(found, 60)
 
 
 _BLOCK_FRAMES = ("recaptcha/api2", "recaptcha/enterprise", "hcaptcha.com",
-                 "challenges.cloudflare.com")
-_BLOCK_TITLES = ("just a moment", "attention required", "verify you are human", "access denied")
+                 "challenges.cloudflare.com", "arkoselabs", "funcaptcha", "captcha-delivery",
+                 "geetest", "px-captcha", "awswaf")
+_BLOCK_TITLES = ("just a moment", "attention required", "verify you are human", "access denied",
+                 "has been denied", "are you a robot", "are you human")
 
 
 def guard(page):
@@ -434,14 +519,23 @@ def guard(page):
     reason = None
     if any(t in page.title().lower() for t in _BLOCK_TITLES):
         reason = "bot-block page title"
-    for frame in page.locator("iframe").all():
-        src = frame.get_attribute("src") or ""
-        if (any(s in src for s in _BLOCK_FRAMES) and "size=invisible" not in src
-                and frame.is_visible()):
+    if page.locator("#px-captcha").count():
+        reason = "challenge element"
+    for frame in page.frames:  # includes nested frames
+        url = frame.url.lower()
+        if frame == page.main_frame or "size=invisible" in url:
+            continue
+        if any(s in url for s in _BLOCK_FRAMES) and frame.frame_element().is_visible():
             reason = "CAPTCHA frame"
     if reason:
         raise Stop(NEEDS_PERSON, error="CAPTCHA or bot block: a person must handle it",
                    reason=reason, url=scrub_url(page.url))
+
+
+def _guard_current():
+    page = _run.get("page")
+    if page is not None:
+        guard(page)
 
 
 def parser(profile=None, **kwargs):
@@ -461,8 +555,6 @@ def _first_line(error):
 
 def _failure(page, error):
     report = {"ok": False, "error": _first_line(error)}
-    if _run["acted"]:
-        report["warning"] = "an irreversible step may have happened; don't rerun until you know"
     if page is None:
         return report
     with contextlib.suppress(Exception):
@@ -499,17 +591,21 @@ def session(args, url):
                     raise Stop(FAILED, error="invalid profile name")
                 if not PRIVATE:
                     raise Stop(NEEDS_PERSON, error="saved logins are unavailable on this system")
+            if urlsplit(url).scheme not in ("http", "https"):
+                raise Stop(FAILED, error="only http and https addresses can be opened")
             from playwright.sync_api import sync_playwright
             pw = sync_playwright().start()
             if args.profile:
                 context = pw.chromium.launch_persistent_context(
                     str(private_dir(HOME / "profiles" / args.profile)),
-                    channel="chrome", headless=args.headless)
+                    channel="chrome", headless=args.headless, chromium_sandbox=True)
                 closer = context
                 page = context.pages[0] if context.pages else context.new_page()
             else:
-                closer = pw.chromium.launch(channel="chrome", headless=args.headless)
+                closer = pw.chromium.launch(channel="chrome", headless=args.headless,
+                                            chromium_sandbox=True)
                 page = closer.new_page()
+            _run["page"] = page
             page.set_default_timeout(args.timeout * 1000)
             log("open " + url)
             if args.verbose:
@@ -517,7 +613,7 @@ def session(args, url):
             response = page.goto(url)
             guard(page)
             if response is not None and response.status >= 400:
-                kind = NEEDS_PERSON if response.status in (403, 429) else FAILED
+                kind = NEEDS_PERSON if response.status in (401, 403, 429) else FAILED
                 raise Stop(kind, error="the page returned HTTP %d" % response.status,
                            url=scrub_url(page.url))
             yield page
@@ -525,8 +621,6 @@ def session(args, url):
             out, code = _final()
         except Stop as e:
             out, code = _clip_report(dict(e.report, ok=False)), e.code
-            if _run["acted"]:
-                out["warning"] = "an irreversible step may have happened; don't rerun until you know"
         except SystemExit:
             out, code = {"ok": False, "error": "the script called exit inside the session"}, FAILED
         except (Exception, KeyboardInterrupt) as e:
@@ -545,6 +639,8 @@ def session(args, url):
             if thing is not None:
                 with contextlib.suppress(Exception):
                     getattr(thing, method)()
+    if code != OK and _run["acted"]:
+        out["warning"] = "an irreversible step may have happened; don't rerun until you know"
     print(_line(out), flush=True)
     _reset()
     # Exiting here also stops any code after the `with` block from printing or acting.
@@ -565,7 +661,7 @@ def ensure_logged_in(page, args, locator, wait=100):
         locator.first.wait_for(state="visible", timeout=3000)
         return
     except Exception:
-        pass
+        guard(page)
     if not args.profile:
         raise Stop(FAILED, error="a sign-in script needs a --profile")
     if args.headless:
@@ -575,6 +671,9 @@ def ensure_logged_in(page, args, locator, wait=100):
     page.bring_to_front()
     try:
         locator.first.wait_for(state="visible", timeout=wait * 1000)
+        guard(page)
+    except Stop:
+        raise
     except Exception:
         raise Stop(NEEDS_PERSON, error="not signed in yet: run again and sign in in the window",
                    url=scrub_url(page.url))

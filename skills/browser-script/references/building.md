@@ -6,7 +6,7 @@ Data lives in `~/.claude/browser-scripts/`: `scripts/`, `profiles/` (saved login
 
 1. Set up once: `BS setup`, then `BS setup --yes` after the user agrees. If Chrome is missing, stop.
 2. Check nothing saved already fits: `BS list`.
-3. Look at each page once: `BS recon URL` (`--profile NAME` for signed-in pages). Use screenshots only if recon can't answer. Content in frames may be missing. Typed values and editable drafts are removed on a best-effort basis, but other personal text on a signed-in page can appear.
+3. For a signed-in site, first run `BS signin URL --profile NAME` (allow 3 minutes): the user signs in and closes the window. Recon can't sign in. Then look at each page once: `BS recon URL --headless` (add `--profile NAME` for signed-in pages). In its attribute list, the quoted text is the accessible label; `name=` is the HTML attribute. Use screenshots only if recon can't answer. Content in frames may be missing. Typed values and editable drafts are removed on a best-effort basis, but other personal text on a signed-in page can appear.
 4. Copy `templates/task_template.py` to `~/.claude/browser-scripts/scripts/NAME.py` and write it in one go. Names use lower-case letters, digits, `-` and `_`.
 5. Run `BS run NAME`, and read only the JSON line.
 6. Spot-check the first good result against the page. Page heuristics give believable false positives: numbers from carousels, banners or footers, or loose class matches such as `[class*="star"]` also matching `justify-start`.
@@ -20,7 +20,8 @@ Data lives in `~/.claude/browser-scripts/`: `scripts/`, `profiles/` (saved login
 - **At least one `check()` before `emit()`**, or the run can't succeed. Check what a wrong page would break: expected count, required fields, types, plausible ranges.
 - Output only through `emit()`; progress through `log()`. Never print HTML or full page text. Return counts, short strings and file paths. Don't read the script back after writing it.
 - `session()` ends the process when its block ends. Put everything, `emit()` included, inside it.
-- URL queries are removed from output and saved results. If a result needs an identifier from a query, emit the identifier on its own.
+- Only `http` and `https` addresses open. Don't import other files from `scripts/`: `bs run` won't find them, and such a script can't hold overrides.
+- URL queries are removed from output and saved results, but your script receives full data from `batch()`. Secrets inside a URL's path are **not** removed. If a result needs an identifier from a query, emit the identifier on its own.
 - Never emit or log passwords, tokens or other secrets.
 - Run one script per login profile at a time.
 - Declare `Irreversible:` and `Sign-in:` truthfully in the header, and keep an `Overrides: none` line.
@@ -42,7 +43,10 @@ Data lives in `~/.claude/browser-scripts/`: `scripts/`, `profiles/` (saved login
 
 ## Irreversible steps
 
-Prefer `batch()` even for one item: it records the attempt, so a rerun can't repeat it. `confirm()` alone records nothing.
+Use `batch()` even for one item: it records the attempt, so a rerun can't repeat it. `confirm()` keeps no record of what was done. It only makes each code work once, and warns when the same action was approved before.
+
+- **The preview must be shown exactly.** No code is issued if it is over 20,000 characters, or contains a URL query or a secret: name the target another way, or use smaller runs.
+- **The record is shared by all scripts**, so renaming one forgets nothing. Make action names specific, such as `send weekly digest`.
 
 - Without a standing approval, a run has **one** approval: preview every action together.
 - The code covers the script, arguments, action and preview. Put everything that matters in the preview (who, what, how much). If it changes, the user must approve again.
@@ -52,7 +56,7 @@ Prefer `batch()` even for one item: it records the attempt, so a rerun can't rep
 
 ## Repairing
 
-Fix from the compact report; open the screenshot only if the report can't explain the failure. After two failed repairs, stop and say what is blocking. Editing a script ends its overrides, so ask again.
+**A repair must never add a step that touches a CAPTCHA or bot-check widget.** If a report shows one, stop. Fix from the compact report; open the screenshot only if the report can't explain the failure. After two failed repairs, stop and say what is blocking. Editing a script ends its overrides, so ask again.
 
 ## Overrides
 
@@ -64,13 +68,19 @@ Only on the user's own words in chat, for the script they name. Record exactly w
 | Going ahead despite terms they have checked | `BS approve NAME --terms`. It records their check and never gets past a block |
 | A made-up credential on a local test page | `BS approve NAME --test-credential ENV_NAME`, read with `bk.test_credential(page, "ENV_NAME")` |
 
-**Real-account credentials are not supported**, whatever the user asks: they sign in themselves, once per profile. Don't work around this by reading a password, key or token any other way. A standing approval expresses only a per-run count; if they state another limit, enforce it in the script and say that the library doesn't.
+**Real-account credentials are not supported**, whatever the user asks: they sign in themselves, once per profile. Don't work around this by reading a password, key or token any other way. `approve` replaces any earlier overrides for that script, so restate all of them. A standing approval expresses only a per-run count; if they state another limit, enforce it in the script and say that the library doesn't.
 
 `BS list` shows each override and whether it's active. It goes inactive when the script, the library, the header line or the local record changes, including after a plugin update. `BS revoke NAME` withdraws it.
 
 ## Saved logins
 
-One profile per site and account, such as `--profile shop-work`. A profile is a live credential. To delete one, close any running script, then delete its folder in `~/.claude/browser-scripts/profiles/`.
+One profile per site and account, such as `--profile shop-work`. A profile is a live credential. Playwright starts Chrome with a mock keychain, so don't assume its cookies are protected by your system keychain: owner-only file permissions are the protection, and backups include them. To delete one, close any running script, then delete its folder in `~/.claude/browser-scripts/profiles/`.
+
+## Limits to tell the user about
+
+- CAPTCHA and bot-block detection is a heuristic and misses some kinds.
+- Failure reports, recon and screenshots can contain personal text from a page, such as link or button wording. Screenshots show everything.
+- Setup pins Playwright, but not its dependencies or file hashes.
 
 ## Platforms
 

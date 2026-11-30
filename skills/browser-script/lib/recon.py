@@ -9,9 +9,11 @@ import sys
 import browserkit as bk
 
 MAX_LINES = 80
-# Fields whose accessibility-tree entry carries what someone typed or chose.
-_VALUE = re.compile(r'^(\s*- (?:textbox|searchbox|combobox|spinbutton|slider)(?: "(?:[^"\\]|\\.)*")?'
-                    r'(?: \[[^\]]*\])*):.*$')
+# Fields whose accessibility-tree entry carries what someone typed or chose. Such a line is rebuilt
+# from the role, name and states alone, so no quoting style can carry a value through.
+_ROLES = "textbox|searchbox|combobox|spinbutton|slider"
+_FIELD = re.compile(r"""^\s*- ['"]?(?:%s)\b""" % _ROLES)
+_SAFE = re.compile(r'(?:%s)(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*' % _ROLES)
 
 
 def tidy(snapshot):
@@ -22,10 +24,9 @@ def tidy(snapshot):
         if hidden_below is not None and indent > hidden_below:
             continue
         hidden_below = None
-        field = re.match(r"\s*- (textbox|searchbox|combobox|spinbutton|slider)\b", line)
-        if field:
+        if _FIELD.match(line):
             hidden_below = indent
-            line = _VALUE.sub(r"\1", line)
+            line = " " * indent + "- " + _SAFE.search(line).group(0)
         if line.lstrip().startswith("- /url:"):
             line = re.split(r"[?#]", line)[0]
         out.append(bk.scrub(line)[:160])
@@ -37,7 +38,7 @@ def attributes(found):
     for e in found:
         extra = " ".join("%s=%s" % (k, e[k]) for k in ("id", "data-testid", "name") if k in e)
         if extra:
-            lines.append('%d. %s "%s" %s' % (len(lines) + 1, e["role"], e["name"], extra))
+            lines.append('%d. %s "%s" %s' % (len(lines) + 1, e["role"], e["label"], extra))
     return lines
 
 
