@@ -109,8 +109,13 @@ class Safeguards(unittest.TestCase):
     def test_renaming_the_script_forgets_nothing(self):
         self.send(["a"], self.new_run("--confirm", self.code_for(["a"])))
         self.script = self.script.rename(self.script.with_name("send2.py"))
-        self.send(["a"], self.new_run())
+        result = self.send(["a"], self.new_run())
         self.assertEqual(self.sent, ["a"])
+        # skipped, but never reported as success: it may be an unrelated script
+        self.assertEqual((result[0]["ok"], result[0]["recorded_by"]), (False, "send"))
+        bk.check("script's own check", True)
+        bk.emit()
+        self.assertEqual(bk._final()[1], bk.CHECK_FAILED)
 
     def test_attempt_is_recorded_before_acting_and_false_is_unclear(self):
         code = self.stopped(bk.batch, ["a"], None, args=self.new_run(), action="send", key=str,
@@ -122,8 +127,33 @@ class Safeguards(unittest.TestCase):
             return False
         self.stopped(bk.batch, ["a"], act, args=self.new_run("--confirm", code), action="send",
                      key=str, preview=str)
-        self.assertEqual((seen, json.loads(ledger.read_text())["send"]["a"]),
-                         (["attempting"], "unclear"))
+        self.assertEqual((seen[0]["state"], json.loads(ledger.read_text())["send"]["a"]["state"]),
+                         ("attempting", "unclear"))
+
+    def test_next_preview_names_unclear_and_other_action_records(self):
+        code = self.code_for(["a", "b"])
+        self.stopped(self.send, ["a", "b"], self.new_run("--confirm", code), fail="a")
+        report = self.stopped(self.send, ["a", "b"], self.new_run()).report
+        self.assertEqual(report["still_unclear"], ["a"])
+        report = self.stopped(bk.batch, ["a"], None, args=self.new_run(), action="send digest",
+                              key=str, preview=str).report
+        self.assertEqual(report["recorded_under_another_action"], ["a"])
+
+    def test_a_block_or_dead_page_during_a_batch_keeps_the_item(self):
+        real = bk._guard_current
+        self.addCleanup(setattr, bk, "_guard_current", real)
+        for item, after, want in (("a", bk.Stop(bk.NEEDS_PERSON, error="block"), bk.NEEDS_PERSON),
+                                  ("b", RuntimeError("page closed"), bk.FAILED)):
+            code = self.code_for([item])
+            calls = []
+            def guard():
+                calls.append(1)
+                if len(calls) > 1:
+                    raise after
+            bk._guard_current = guard
+            e = self.stopped(self.send, [item], self.new_run("--confirm", code))
+            self.assertEqual((e.code, e.report["item"]), (want, item))
+            bk._guard_current = real
 
     def test_a_real_library_change_ends_overrides(self):
         lib = Path(self.tmp.name) / "lib"
@@ -142,8 +172,12 @@ class Safeguards(unittest.TestCase):
         other.mkdir()
         (other / "send.py").write_text(self.script.read_text())
         self.assertFalse(bk.active_override(other / "send.py"))
-        (self.script.parent / "helper.py").write_text("")
+        # an import that becomes local later, with the script itself unchanged
         self.script.write_text(self.script.read_text() + "import helper\n")
+        bk.approve(self.script, {"send": 1})
+        self.assertTrue(bk.active_override(self.script))
+        (self.script.parent / "helper.py").write_text("")
+        self.assertFalse(bk.active_override(self.script))
         with self.assertRaises(ValueError):
             bk.approve(self.script, {"send": 1})
         self.assertFalse(bk.active_override(self.script))
@@ -156,7 +190,7 @@ class Safeguards(unittest.TestCase):
         self.assertEqual(rest["preview"], ["c"])
 
     def test_interrupted_item_is_not_repeated(self):
-        bk.write_private(bk.HOME / "ledger" / "actions.json", json.dumps({"send": {"a": "attempting"}}))
+        bk.write_private(bk.HOME / "ledger" / "actions.json", json.dumps({"send": {"a": {"state": "attempting", "script": "send"}}}))
         result = self.send(["a"], self.new_run())
         self.assertEqual((self.sent, result[0]["ok"]), ([], False))
 
@@ -216,6 +250,18 @@ class Safeguards(unittest.TestCase):
         bk.emit(big="x" * 5000)
         self.assertEqual(self.stopped(bk._final).code, bk.FAILED)
         self.assertFalse((bk.HOME / "runs").exists())
+
+    def test_listing_never_hides_an_override(self):
+        import contextlib, io, bs
+        scripts = bk.HOME / "scripts"
+        scripts.mkdir(parents=True)
+        long = scripts / "long.py"
+        long.write_text(SCRIPT.replace("fake sender", "d" * 500).replace("sends fake", "s" * 500))
+        bk.approve(long, {"send": 50})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            bs.listing()
+        self.assertIn("overrides [active]: standing 'send' up to 50 per run", out.getvalue())
 
     def test_read_only_batch_carries_on_and_returns_full_data(self):
         result = bk.batch([1, 0, 2], lambda n: 1 / n)

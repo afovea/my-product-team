@@ -43,6 +43,12 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def do_GET(self):
+        for status in (401, 403, 429):
+            if self.path == "/status-%d" % status:
+                return self.send_error(status)
+        return super().do_GET()
+
 
 class Browser(unittest.TestCase):
     @classmethod
@@ -275,8 +281,11 @@ page.evaluate("send('paid')")
         s = self.script("file", "ok.html", 'bk.check("c", True); bk.emit()')
         s.write_text(s.read_text().replace(self.base + "ok.html", "file:///etc/hosts"))
         self.assertEqual(self.run_script(s, "--headless")[0], 1)
-        s = self.script("gone", "missing-page.html", "pass")
-        self.assertEqual(self.run_script(s, "--headless")[0], 1)
+        good = 'bk.check("c", True); bk.emit()'  # would succeed if the status were ignored
+        for page, want in (("missing-page.html", 1), ("status-401", 5), ("status-403", 5),
+                           ("status-429", 5)):
+            s = self.script("status", page, good)
+            self.assertEqual(self.run_script(s, "--headless")[0], want, page)
         s = self.script("wait", "signin.html",
                         'bk.ensure_logged_in(page, args, page.locator("#me"), wait=30)', 'profile="h"')
         code, out = self.run_script(s, "--headless")
@@ -285,7 +294,8 @@ page.evaluate("send('paid')")
     def test_signin_command_keeps_the_login(self):
         p = self.py(SKILL / "lib" / "signin.py", self.base + "signin.html#person",
                     "--profile", "si", "--wait", "5")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual((p.returncode, json.loads(p.stdout)["closed_by"]), (5, "time limit"),
+                         p.stdout + p.stderr)
         s = self.script("check", "signin.html", '''
 page.locator("#me").wait_for()
 bk.check("signed in", True)
@@ -296,9 +306,16 @@ bk.emit()''', 'profile="si"')
         (self.home / ".venv").symlink_to(REAL_VENV)
         self.script("json", "ok.html", 'bk.check("c", True); bk.emit()')
         self.script("fine", "ok.html", 'bk.check("c", True); bk.emit()')
-        p = self.py(BS, "run", "fine", "--headless")
+        cwd = Path(self.tmp.name) / "cwd"
+        cwd.mkdir()
+        (cwd / "argparse.py").write_text("raise SystemExit('shadowed')")
+        p = subprocess.run([sys.executable, str(BS), "run", "fine", "--headless"], cwd=str(cwd),
+                           capture_output=True, text=True, timeout=120, env=self.env)
         self.assertEqual((p.returncode, p.stdout.strip()), (0, '{"ok":true}'), p.stderr)
-        self.assertNotEqual(self.py(BS, "run", "../fine").returncode, 0)
+        (self.home / "outside.py").write_text("print('ran outside')")  # exists, so only
+        p = self.py(BS, "run", "../outside")                             # validation stops it
+        self.assertNotEqual(p.returncode, 0)
+        self.assertNotIn("ran outside", p.stdout)
         self.assertIn("ACTION=LIMIT", self.py(BS, "approve", "fine", "--standing", "x").stdout)
 
     def test_template_runs_through_the_launcher_rules(self):

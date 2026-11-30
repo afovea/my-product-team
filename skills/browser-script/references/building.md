@@ -6,7 +6,7 @@ Data lives in `~/.claude/browser-scripts/`: `scripts/`, `profiles/` (saved login
 
 1. Set up once: `BS setup`, then `BS setup --yes` after the user agrees. If Chrome is missing, stop.
 2. Check nothing saved already fits: `BS list`.
-3. For a signed-in site, first run `BS signin URL --profile NAME` (allow 3 minutes): the user signs in and closes the window. Recon can't sign in. Then look at each page once: `BS recon URL --headless` (add `--profile NAME` for signed-in pages). In its attribute list, the quoted text is the accessible label; `name=` is the HTML attribute. Use screenshots only if recon can't answer. Content in frames may be missing. Typed values and editable drafts are removed on a best-effort basis, but other personal text on a signed-in page can appear.
+3. For a signed-in site, first run `BS signin URL --profile NAME` (allow 3 minutes): the user signs in and closes the window. The window closes by itself after 100 seconds (exit 5); for longer, add `--wait 170` and allow 4 minutes. Recon can't sign in. Then look at each page once: `BS recon URL --headless` (add `--profile NAME` for signed-in pages). In its attribute list, the quoted text is the accessible label; `name=` is the HTML attribute. Use screenshots only if recon can't answer. Content in frames may be missing. Typed values and editable drafts are removed on a best-effort basis, but other personal text on a signed-in page can appear.
 4. Copy `templates/task_template.py` to `~/.claude/browser-scripts/scripts/NAME.py` and write it in one go. Names use lower-case letters, digits, `-` and `_`.
 5. Run `BS run NAME`, and read only the JSON line.
 6. Spot-check the first good result against the page. Page heuristics give believable false positives: numbers from carousels, banners or footers, or loose class matches such as `[class*="star"]` also matching `justify-start`.
@@ -46,7 +46,8 @@ Data lives in `~/.claude/browser-scripts/`: `scripts/`, `profiles/` (saved login
 Use `batch()` even for one item: it records the attempt, so a rerun can't repeat it. `confirm()` keeps no record of what was done. It only makes each code work once, and warns when the same action was approved before.
 
 - **The preview must be shown exactly.** No code is issued if it is over 20,000 characters, or contains a URL query or a secret: name the target another way, or use smaller runs.
-- **The record is shared by all scripts**, so renaming one forgets nothing. Make action names specific, such as `send weekly digest`.
+- **The record is shared by all scripts**, so renaming one repeats nothing. An item recorded by another script is skipped and **fails the run** (exit 4): find out whether it's the same action. If it isn't, use a more specific action name or key, including the site and account, such as `pay shop-a invoice`. Renaming an action or changing keys in a repair brings done items back, so check any `recorded_under_another_action` before asking for approval.
+- A run killed part-way can leave `ledger/actions.lock` or `ledger/_codes.lock`, which blocks irreversible steps in every script. Remove it only after the user agrees that nothing is running.
 
 - Without a standing approval, a run has **one** approval: preview every action together.
 - The code covers the script, arguments, action and preview. Put everything that matters in the preview (who, what, how much). If it changes, the user must approve again.
@@ -79,7 +80,7 @@ One profile per site and account, such as `--profile shop-work`. A profile is a 
 ## Limits to tell the user about
 
 - CAPTCHA and bot-block detection is a heuristic and misses some kinds.
-- Failure reports, recon and screenshots can contain personal text from a page, such as link or button wording. Screenshots show everything.
+- Failure reports, recon and screenshots can contain personal text from a page, such as link, button, row or option wording and their accessible labels. Screenshots show everything.
 - Setup pins Playwright, but not its dependencies or file hashes.
 
 ## Platforms

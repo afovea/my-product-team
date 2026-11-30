@@ -4,7 +4,7 @@
   bs.py setup [--yes]          show what setup would install; with --yes, do it
   bs.py recon URL [options]    print a page's structure
   bs.py list                   one line per saved script
-  bs.py signin URL --profile NAME   open a window for the user to sign in; close it when done
+  bs.py signin URL --profile NAME   open a window for the user to sign in; close it when done (--wait SECONDS)
   bs.py run NAME [args]        run a saved script
   bs.py approve NAME [--standing "ACTION=LIMIT"] [--terms] [--test-credential ENV]
   bs.py revoke NAME            remove a script's overrides
@@ -75,14 +75,15 @@ def listing():
     if not found:
         print("No saved scripts.")
     for f in found:
-        parts = [bk.header(f, "Description") or "(no description)",
-                 "irreversible: " + (bk.header(f, "Irreversible") or "not stated"),
-                 "sign-in: " + (bk.header(f, "Sign-in") or "not stated")]
+        parts = [(bk.header(f, "Description") or "(no description)")[:120],
+                 "irreversible: " + (bk.header(f, "Irreversible") or "not stated")[:80],
+                 "sign-in: " + (bk.header(f, "Sign-in") or "not stated")[:40]]
         override = bk.header(f, "Overrides")
         if override and override.lower() != "none":
             state = "active" if bk.active_override(f) else "INACTIVE, defaults apply"
             parts.append("overrides [%s]: %s" % (state, override))
-        print(("%s | %s" % (f.stem, " | ".join(parts)))[:400])
+        # never cut the line: an override must stay visible
+        print("%s | %s" % (f.stem, " | ".join(parts)))
     return bk.OK
 
 

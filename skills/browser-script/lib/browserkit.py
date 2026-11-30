@@ -415,16 +415,35 @@ def batch(items, fn, args=None, action=None, key=None, preview=None):
         ledger = _read_json(ledger_file)
         done = ledger.setdefault(action, {})
         pending = [(k, i) for k, i in zip(keys, items) if k not in done]
-        results = [{"item": k, "ok": done[k] == "done", "skipped": done[k]}
-                   for k in keys if k in done]
+        me, results, foreign = script_path().stem, [], []
+        for k in (k for k in keys if k in done):
+            state, by = done[k]["state"], done[k]["script"]
+            results.append({"item": k, "ok": state == "done" and by == me, "skipped": state,
+                            "recorded_by": by})
+            if by != me:
+                foreign.append(k)
+        if foreign:
+            # can't tell a renamed script from an unrelated one: never repeat, never call it success
+            check("batch: %d item(s) not done by this run, recorded by another script, e.g. %s. "
+                  "Find out whether this is the same action" % (len(foreign), done[foreign[0]]["script"]),
+                  False)
         if not pending:
             return results
-        unsettled = [k for k in keys if done.get(k) in ("attempting", "unclear")]
+        extra = {}
+        unsettled = [k for k in keys if k in done and done[k]["state"] != "done"]
+        if unsettled:
+            extra["still_unclear"] = _clip(unsettled)
+        if foreign:
+            extra["recorded_by_another_script"] = _clip(foreign)
+        elsewhere = [k for k, _ in pending
+                     if any(k in items_ for name, items_ in ledger.items() if name != action)]
+        if elsewhere:
+            extra["recorded_under_another_action"] = _clip(elsewhere)
         confirm(args, action, [str(preview(i)) for _, i in pending], count=len(pending),
-                _extra={"still_unclear": _clip(unsettled)} if unsettled else None)
+                _extra=extra)
 
         def record(k, state):
-            done[k] = state
+            done[k] = {"state": state, "script": me}
             write_private(ledger_file, json.dumps(ledger, indent=2))
 
         def completed():
@@ -440,9 +459,15 @@ def batch(items, fn, args=None, action=None, key=None, preview=None):
                 _guard_current()
             except BaseException as e:
                 record(k, "unclear")
+                if not isinstance(e, Stop):
+                    try:
+                        _guard_current()
+                    except Stop as blocked:
+                        e = blocked
+                    except Exception:
+                        pass  # the page is gone: keep the item report
                 if isinstance(e, Stop):
                     raise Stop(e.code, **dict(e.report, item=_clip(k, 80), completed=completed()))
-                _guard_current()
                 raise Stop(FAILED, error="stopped on an unclear result; check it by hand before "
                            "doing anything else", item=_clip(k, 80), cause=_first_line(e),
                            completed=completed())

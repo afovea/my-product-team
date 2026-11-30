@@ -42,9 +42,9 @@ def main():
     except Exception as e:
         print(json.dumps({"ok": False, "error": bk._first_line(e)}))
         return bk.FAILED
-    print(json.dumps({"ok": True, "closed_by": "user" if closed_by_user else "time limit",
+    print(json.dumps({"ok": closed_by_user, "closed_by": "user" if closed_by_user else "time limit",
                       "note": "sign-in isn't verified: run the script to check"}))
-    return bk.OK
+    return bk.OK if closed_by_user else bk.NEEDS_PERSON
 
 
 if __name__ == "__main__":
