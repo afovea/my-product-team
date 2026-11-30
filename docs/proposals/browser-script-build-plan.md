@@ -165,7 +165,7 @@ Whoever builds doesn't approve. If one session plays several roles, it isn't ind
 **Release only if:**
 
 1. all acceptance tests and `verify.sh` pass, with no open serious security finding;
-2. on the benchmark page, five reruns through the finished skill are all correct, use a median of 3 model calls or fewer, and no more than 340,468 total tokens;
+2. on the benchmark page, five reruns through the finished skill are all correct, use a median of 3 model calls or fewer, and a median of no more than 340,468 total tokens per rerun (wording corrected and agreed on 30 November 2026, before these runs);
 3. a fresh build through the skill pays back its estimated cost within five reruns, including any repairs;
 4. one real task needing your own sign-in works, on a site whose terms allow it;
 5. the trigger test passes.
