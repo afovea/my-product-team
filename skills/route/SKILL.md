@@ -92,6 +92,7 @@ Read a role's file only when its turn comes. Don't load several up front.
 | `qa-engineer` | Testable acceptance criteria, test plans, regression, release confidence |
 | `delivery-manager` | Risk to schedule and flow: plans, dependencies, ceremonies, status |
 | `run-pipeline` | Building a code change: classify, plan, build in verified chunks |
+| `orchestrate` | Wide work that splits into independent units, run by a supervised team of sub-agents the user sizes and approves |
 | `diagnose` | Root cause of a bug, before anyone patches it |
 | `design-critique` | The final design call: SHIP, SHIP_WITH_NOTES or HOLD |
 | `requirements-generator`, `shape-task`, `execute-chunk`, `close-chunk`, `cleanup-verify` | Steps of `run-pipeline`. Route to `run-pipeline` rather than to these |
