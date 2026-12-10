@@ -1,6 +1,6 @@
 # Workflows
 
-How to chain the 33 skills into complete pieces of product work.
+How to chain the 34 skills into complete pieces of product work.
 
 **Version 1.1.0** · 26 November 2026 · for product-team skills 1.10.1. Each workflow carries its own version; see [Maintenance](#maintenance) for when they change.
 

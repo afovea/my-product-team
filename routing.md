@@ -180,6 +180,7 @@ The entry point is always `run-pipeline`. It classifies the request, surfaces a 
 | cleanup-verify | `.claude/skills/cleanup-verify/SKILL.md` | Post-pipeline gate sweep and drift check |
 | diagnose | `.claude/skills/diagnose/SKILL.md` | Systematic root-cause analysis for bugs and unexpected behaviour |
 | design-critique | `.claude/skills/design-critique/SKILL.md` | Final-pass design review with SHIP / SHIP_WITH_NOTES / HOLD decision |
+| orchestrate | `.claude/skills/orchestrate/SKILL.md` | Wide work that splits into independent units: an orchestrator on the most capable model supervises Sonnet or Haiku workers, verifies every callback, and optionally adds validators. Asks first, and sets a cap |
 
 ### When to use run-pipeline
 

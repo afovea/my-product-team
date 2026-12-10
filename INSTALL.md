@@ -5,7 +5,7 @@ none of them assume you write code.
 
 | You are using | Time | Go to |
 |---|---|---|
-| **Claude Code in the desktop app** — no terminal, all 33 skills at once | 3 min | **[Part 2](#part-2--claude-code-in-the-desktop-app)** |
+| **Claude Code in the desktop app** — no terminal, all 34 skills at once | 3 min | **[Part 2](#part-2--claude-code-in-the-desktop-app)** |
 | **Claude Code in a terminal** — same result, typed commands | 3 min | **[Part 3](#part-3--claude-code-in-a-terminal)** |
 | **Claude for chatting** — browser or the app's Chat tab | 5 min | **[Part 4](#part-4--claude-for-chatting-browser-or-chat-tab)** |
 
@@ -56,7 +56,7 @@ These instructions assume Claude is already installed and you are signed in.
 
 ## Part 2 — Claude Code in the desktop app
 
-No terminal. This installs all 33 skills in one go.
+No terminal. This installs all 34 skills in one go.
 
 ### Step 1 · Open the Code tab
 
@@ -103,7 +103,7 @@ your plugins, so installing in one installs in both.
 ### Step 3 · Choose who it is for
 
 The install line doesn't install straight away. It opens a panel showing what the
-plugin adds: 33 skills and two hooks. Choose:
+plugin adds: 34 skills and two hooks. Choose:
 
 - **Install for you (user scope)**: every folder you open. Pick this one.
 - *Install for all collaborators on this repository*, or *Install for you, in
@@ -117,7 +117,7 @@ Then read the last line it prints:
 
 ### Step 4 · Check it worked
 
-Type `/product-team:` in the message box and stop. A list drops down with all 33
+Type `/product-team:` in the message box and stop. A list drops down with all 34
 skills, such as `/product-team:product-manager`. If that list appears, you are
 installed.
 
@@ -271,7 +271,7 @@ Each is one small file. **Click a link and it downloads.** Nothing opens.
 | [ppot.zip](https://github.com/afovea/my-product-team/raw/main/download/ppot.zip) | Project briefings, decisions, assumptions, durable learning, and knowledge review |
 
 <details>
-<summary><b>All 33 — click to see the full list</b></summary>
+<summary><b>All 34 — click to see the full list</b></summary>
 
 **Shared project knowledge, and the router**
 [ppot](https://github.com/afovea/my-product-team/raw/main/download/ppot.zip) ·
@@ -317,7 +317,8 @@ for Claude Code and do much less in chat.
 [close-chunk](https://github.com/afovea/my-product-team/raw/main/download/close-chunk.zip) ·
 [cleanup-verify](https://github.com/afovea/my-product-team/raw/main/download/cleanup-verify.zip) ·
 [diagnose](https://github.com/afovea/my-product-team/raw/main/download/diagnose.zip) ·
-[design-critique](https://github.com/afovea/my-product-team/raw/main/download/design-critique.zip)
+[design-critique](https://github.com/afovea/my-product-team/raw/main/download/design-critique.zip) ·
+[orchestrate](https://github.com/afovea/my-product-team/raw/main/download/orchestrate.zip)
 
 </details>
 
@@ -447,7 +448,7 @@ cd my-product-team
 ./install.sh --agents --personal
 ```
 
-That puts all 33 skills in `~/.agents/skills/`, where Codex finds them in every
+That puts all 34 skills in `~/.agents/skills/`, where Codex finds them in every
 project. Start Codex and type `$product-` — the roles should autocomplete.
 
 For one project instead, and to get the routing brain with it:
@@ -696,7 +697,7 @@ help.
 
 ## Which route gives you what
 
-| | The 33 skills | Delivery pipeline | Routing brain | Gate enforcement |
+| | The 34 skills | Delivery pipeline | Routing brain | Gate enforcement |
 |---|---|---|---|---|
 | Claude Code, desktop app or terminal (plugin) | ✅ all at once | ✅ | names the role, via [Part 5](#part-5--optional--let-claude-pick-the-expert) | ✅ |
 | Claude Code, a project install | ✅ all at once | ✅ | ✅ follows the role itself | ❌ the hook comes with the plugin |
@@ -718,8 +719,8 @@ For teams and repositories. The [README](./README.md) has the detail.
 |---|---|---|
 | Plugin for a whole repository | `/plugin install product-team@productteam-skills`, then **Install for all collaborators on this repository** | switches the plugin on in the repository's committed `.claude/settings.json`. Each collaborator still runs the two install lines once, and cloud sessions don't load it |
 | Cloud sessions | `./install.sh /path/to/repo`, then commit | the skills and routing brain in the repository, for every cloud session on it ([Part 7](#part-7--claude-code-cloud-sessions)) |
-| Project | `./install.sh /path/to/project` | 33 skills on disk + the routing brain |
-| Personal | `./install.sh --personal` | 33 skills on disk, every project |
+| Project | `./install.sh /path/to/project` | 34 skills on disk + the routing brain |
+| Personal | `./install.sh --personal` | 34 skills on disk, every project |
 | Routing only | `./install.sh --routing-only /path` | the routing brain, nothing else |
 | Submodule | `./install.sh --submodule /path` | pinned to a tag, symlinked |
 | Any of the above, for Codex | add `--agents` | the same, written to `.agents/skills/` and `AGENTS.md` |
