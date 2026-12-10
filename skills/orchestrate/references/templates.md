@@ -2,6 +2,25 @@
 
 Plain Markdown, one block per message. Keep every field. A field with nothing to say says "none", so the reader knows it was considered.
 
+## Launch prompt (primary to a new orchestrator session)
+
+Show it to the user and wait for approval before opening the session. One page at most.
+
+```
+You are the orchestrator of a supervised team. Follow the orchestrator charter in the orchestrate skill (skills/orchestrate/SKILL.md, section "The orchestrator charter") and the templates in references/templates.md. If you cannot read them, the charter is pasted below.
+
+goal: <one or two sentences>
+done looks like: <observable result and where it goes>
+units found (hints, not orders): <list, with how independent they are>
+inputs: <paths, branch name, links, or pasted text. This session has not seen the earlier conversation>
+constraints: <deadlines, style, things not to touch>
+user's answers: orchestrator on <model>; cap <N> sub-agents (<W> workers, <V> validators); checking <orchestrator only | validators on risky units | validators on every unit>
+user decides: <decisions that are not yours. Ask the user directly, with the options>
+deliverables travel: <in callback text | on branch NAME>
+never without the user's approval: push, publish, send, delete, spend
+finish with: a report the user can paste back into the session that sent you
+```
+
 ## Run folder
 
 Where agents share a filesystem, keep one folder per run: `orchestration/<run>/` with `brief.md`, `plan.md`, `orders/<unit>.md`, `callbacks/<unit>.md`, `verdicts/<unit>.md`, `ledger.md` and `report.md`. Where they do not, the same blocks travel in messages and the deliverable travels inside the callback or on a named branch.
@@ -71,7 +90,9 @@ not checked: <anything you could not>
 
 `agents started: N of cap M (workers W, validators V)`. Messages to a running agent do not count. A new agent does.
 
-## Milestone message (orchestrator to primary)
+## Milestone message (a sub-agent orchestrator to the primary)
+
+A top-level orchestrator does not need this: it tells the user directly.
 
 ```
 MILESTONE <plan ready | needs user | run complete>

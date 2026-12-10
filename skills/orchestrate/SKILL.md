@@ -32,7 +32,7 @@ $ARGUMENTS
 
 | Layer | Who | Owns | Never does |
 |---|---|---|---|
-| Primary | The agent the user is talking to, any model | The three questions, the brief, relaying results, anything that is the user's decision | The work itself, or starting an agent the user has not approved |
+| Primary | The agent the user is talking to, any model | The three questions, the launch prompt, relaying results, anything that is the user's decision | The work itself, or starting an agent the user has not approved |
 | Orchestrator | One agent on the most capable model | The plan, the split into units, tier choice per unit, work orders, verifying callbacks, integration, the final report | Accepting a unit on the worker's word alone, or spending past the cap |
 | Workers | Sonnet for judgement, Haiku for mechanical units | One unit each, inside its work order | Decisions that are hard to reverse or outward-facing; widening their own scope |
 | Validators (optional) | Fresh agents, never the worker that did the unit | An independent audit of one unit's deliverable | Fixing the deliverable, or talking to the worker |
@@ -54,9 +54,9 @@ Never start an agent in this step.
 
 Ask them together, as multiple-choice questions, and wait. Give your recommendation first in each, with a one-line reason drawn from the task. No agent starts until all three are answered. A choice the user or the project's instructions already made counts.
 
-**1. Open an orchestration agent?** Name the model it would run on and say that it adds cost.
-- Yes, open an orchestrator on the most capable model (recommended when the units are many or judgement-heavy).
-- Yes, but I will orchestrate from this conversation (offer this first when the current model is already the most capable one).
+**1. Where should the orchestrator run?** Name the model and say that it adds cost.
+- Start a new top-level session on the most capable model, with a refined prompt I write for you to approve (recommended when the units are many or judgement-heavy, and the host can open sessions).
+- Orchestrate from this conversation (offer this first when the current model is already the most capable one, or when the host cannot open sessions).
 - No, work in this conversation.
 
 **2. How many sub-agents, in total?** The cap counts every worker and validator the orchestrator starts. The orchestrator itself is settled by question 1. Scale the recommendation to the units you found:
@@ -77,25 +77,30 @@ Offer: none · up to 2 · up to 5 · another number, and mark the one you recomm
 
 If the user picks "no" to question 1 or a cap of 0, stop here and do the work yourself in this conversation, following the other skills' rules.
 
-## Step 2: write the brief and open the orchestrator
+## Step 2: write the launch prompt and open the orchestrator
 
-Write a brief of at most one page: the goal, what done looks like, the units you found (as hints, not orders), constraints, where files and sources are, what the user said about each question, the cap with its split, the validation level, and which decisions are the user's. Save it as `orchestration/<run>/brief.md` where the host shares a filesystem, or put it in the opening message where it does not.
+A new top-level session is the best home for the orchestrator. It has the full toolset, so it can start its own workers. It starts with a clean context. It can ask the user questions directly. The user can watch it, and interrupt it.
 
-Pick the transport the host offers, best first. Say which one you are using.
+Its only inheritance is the prompt, so write the prompt carefully. Use the launch prompt template in [`references/templates.md`](references/templates.md). It holds, in one page: the goal, what done looks like, the units you found (as hints, not orders), constraints, where files and sources are, the user's three answers, the cap with its split of workers and validators, the validation level, the decisions that are the user's, the line telling it to follow this skill's orchestrator charter, and the line telling it to end with a report the user can paste back.
 
-1. **Sub-sessions.** Hosts with session tools (in Claude Code, `create_session`, `send_message`, `list_events`) can start the orchestrator as its own session on the chosen model, with the brief and this skill's orchestrator charter as its opening message. Workers can then be sessions of its own. Separate sessions do not share a filesystem: deliverables must travel in the callback text or on a named branch, and the brief must say which.
-2. **Sub-agents.** Hosts with an agent tool take a model choice per agent. Start the orchestrator as one. If it cannot start agents itself (some hosts do not nest them), run in **hub mode**: it plans, writes the work orders and returns the dispatch list; you start the workers it names, within the cap, and pass each callback back to it unedited. It still owns every verdict.
-3. **One conversation.** Hosts with no sub-agents (including claude.ai chat) run the same protocol in turn: plan, work orders, work, verify. Say plainly that checking your own work is weaker than a second agent's.
+**Show the launch prompt to the user and wait for approval or edits before opening anything.** Then open the session on the chosen model.
 
-Then end your turn if the host will wake you on the orchestrator's callbacks. Do not poll or sleep. If it will not, check on it only when the user asks or at the natural pause points you told them about.
+Separate sessions do not share a filesystem. Anything the new session needs from this one must be in the prompt, or committed to a named branch the prompt names. Deliverables from workers travel the same way: in callback text, or on a branch. Say which in the prompt.
+
+Tell the user where the run now lives, that the final report will be in that session, and that they can bring it back here by pasting it. Then end your turn. Do not poll or sleep. If the host wakes you on the session's events, relay milestones in a line each.
+
+If the host cannot open sessions, fall back in this order, and say which you are using:
+
+1. **Sub-agents.** Hosts with an agent tool take a model choice per agent. Start the orchestrator as one, with the same launch prompt. If it cannot start agents itself (some hosts do not nest them), run in **hub mode**: it plans, writes the work orders and returns the dispatch list; you start the workers it names, within the cap, and pass each callback back to it unedited. It still owns every verdict.
+2. **One conversation.** Hosts with no sub-agents (including claude.ai chat) run the same protocol in turn: plan, work orders, work, verify. Say plainly that checking your own work is weaker than a second agent's.
 
 ## The orchestrator charter
 
-Give this to the orchestrator verbatim, with the brief. It applies to you too in the one-conversation case.
+Give this to the orchestrator verbatim, inside the launch prompt. It applies to you too in the one-conversation case.
 
 ### 1. Plan before dispatching
 
-Read the brief and the sources. Split the work into units. A unit is valid when it has one deliverable, one owner, no files or outputs shared with another unit, and an acceptance check that can be run without the worker. Where units depend on each other, order them and say so; run independent ones together.
+Read the launch prompt and the sources. Split the work into units. A unit is valid when it has one deliverable, one owner, no files or outputs shared with another unit, and an acceptance check that can be run without the worker. Where units depend on each other, order them and say so; run independent ones together.
 
 Write the plan as a table: unit, what it delivers, tier, why that tier, acceptance check, verification level, depends on. Tier by the work, not by habit:
 
@@ -103,7 +108,7 @@ Write the plan as a table: unit, what it delivers, tier, why that tier, acceptan
 - **Sonnet (`balanced`):** analysis, drafting, review, synthesis of a few sources, any unit where being plausible and wrong is possible.
 - **Yourself:** decomposition, integration, any decision that is hard to reverse or outward-facing, and any unit a worker has failed twice. Keep these few.
 
-Count agents against the cap before starting any. Show the plan and the count to the primary. If the cap is smaller than the plan needs, batch units or take some yourself. Do not exceed the cap. Ask the primary, who asks the user, before going over.
+Count agents against the cap before starting any. Show the plan and the count to the user, or to the primary if you are not talking to the user. If the cap is smaller than the plan needs, batch units or take some yourself. Do not exceed the cap. Ask the user before going over, directly or through the primary.
 
 ### 2. Dispatch with work orders
 
@@ -141,18 +146,18 @@ Use a different tier from the worker where you can: audit Haiku work with Sonnet
 
 ### 6. Report back
 
-Send the primary a short callback when the plan is ready, when something needs a user decision, and when the run ends. The final report holds: what was delivered and where, the unit table with each verdict, defects the verification caught (what, who, how found), anything left unverified, agents used against the cap, and what you would do differently. Say "unverified" for anything you did not check. Do not describe work as verified unless you checked it.
+Where you are a top-level session, tell the user directly: when the plan is ready (showing the agent count against the cap), when something needs their decision, and when the run ends. Where you were started as a sub-agent, send the primary a short milestone message at the same points. The final report holds: what was delivered and where, the unit table with each verdict, defects the verification caught (what, who, how found), anything left unverified, agents used against the cap, and what you would do differently. Say "unverified" for anything you did not check. Do not describe work as verified unless you checked it.
 
 ## Step 3: relay and close
 
-When the orchestrator reports, give the user the result first, then the ledger in a few lines: agents used of the cap, units accepted first time, units reworked, defects caught by verification, anything unverified. If a decision is the user's, ask it plainly with the options.
+This applies when the orchestrator was a sub-agent, or when the user brings its report back. When the orchestrator reports, give the user the result first, then the ledger in a few lines: agents used of the cap, units accepted first time, units reworked, defects caught by verification, anything unverified. If a decision is the user's, ask it plainly with the options.
 
 Offer to save the final report with the run files. Do not save secrets or personal data.
 
 ## Rules that do not bend
 
 - No agent starts before the user has answered the questions in Step 1. The cap is a ceiling, not a target. Use fewer when fewer will do.
-- Workers never make irreversible or outward-facing changes: no pushing, publishing, sending, deleting or spending. The orchestrator proposes, and the user approves through the primary.
+- Workers never make irreversible or outward-facing changes: no pushing, publishing, sending, deleting or spending. The orchestrator proposes, and the user approves.
 - One owner per output. Two workers never write the same file.
 - Say which model each agent runs on. If the host will not honour a model choice, say so rather than implying it.
 - The claim "verified" needs a check that someone ran in this run. Anything else is "reported" or "unverified".
